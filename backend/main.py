@@ -43,6 +43,8 @@ def clear_skyspark_cache():
     logger.info("SkySpark cache cleared")
 
 # CORS middleware to allow frontend to connect
+# Note: When frontend is served by backend (same origin), CORS is not needed
+# But we still allow it for development mode with separate frontend server
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
@@ -51,6 +53,9 @@ app.add_middleware(
         "http://localhost:4173",  # Vite preview server
         "http://127.0.0.1:5173",
         "http://127.0.0.1:4173",
+        "http://0.0.0.0:8000",  # Allow when accessed via 0.0.0.0 (same origin)
+        "http://localhost:8000",  # Allow when accessed via localhost (same origin)
+        "http://127.0.0.1:8000",  # Allow when accessed via 127.0.0.1 (same origin)
     ],
     allow_credentials=True,
     allow_methods=["*"],
@@ -536,9 +541,15 @@ def _fetch_skyspark_data_sync():
             logger.info(f"Transformed to {transformed_data.get('amountOfPoles', 0)} poles")
             
             return (True, transformed_data, None)
-    except Exception as e:
-        logger.error(f"Error in _fetch_skyspark_data_sync: {str(e)}", exc_info=True)
+    except ValueError as e:
+        # Configuration error - don't retry
+        error_msg = f"Configuration error: {str(e)}"
+        logger.error(error_msg)
         raise
+    except Exception as e:
+        error_msg = f"Error in _fetch_skyspark_data_sync: {str(e)}"
+        logger.error(error_msg, exc_info=True)
+        raise Exception(error_msg) from e
 
 async def fetch_skyspark_data():
     """

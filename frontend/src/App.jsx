@@ -83,10 +83,31 @@ function App() {
 
   const fetchMonitoringData = async () => {
     try {
-      // Try to fetch from SkySpark API (default)
-      // Use environment variable for API URL, fallback to localhost for development
-      const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000'
-      const response = await fetch(`${apiUrl}/api/monitoring?source=skyspark`)
+      // Determine API URL:
+      // - If VITE_API_URL is set, use it (for custom deployments)
+      // - If served by backend (production build), use relative URL (no CORS needed)
+      // - Otherwise, fallback to localhost:8000 for development
+      let apiUrl = import.meta.env.VITE_API_URL
+      
+      if (!apiUrl) {
+        // Check if we're in production build (served by backend)
+        // In production, the backend serves the frontend on the same origin
+        // So we can use a relative URL which avoids CORS issues
+        const isProduction = import.meta.env.PROD
+        const currentPort = window.location.port
+        
+        if (isProduction || currentPort === '8000') {
+          // Production build served by backend - use relative URL
+          apiUrl = ''
+        } else {
+          // Development mode with separate frontend server (port 5173 or 4173)
+          apiUrl = 'http://localhost:8000'
+        }
+      }
+      
+      // Build the API path
+      const apiPath = apiUrl ? `${apiUrl}/api/monitoring` : '/api/monitoring'
+      const response = await fetch(`${apiPath}?source=skyspark`)
       if (!response.ok) {
         throw new Error(`HTTP error! status: ${response.status}`)
       }
