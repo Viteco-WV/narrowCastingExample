@@ -24,7 +24,9 @@ Dit project bestaat uit een Python FastAPI backend die monitoring data serveert 
 ### Belangrijke kenmerken:
 
 - **Narrowcasting**: Ontworpen voor fullscreen weergave zonder scrollen
-- **Real-time updates**: Automatische data refresh elke 5 seconden
+- **Real-time updates**: Automatische data refresh elke 20 seconden
+- **SkySpark integratie**: Haalt live data op van SkySpark API met automatische fallback
+- **Caching**: Slimme caching om API calls te beperken (max 1 call per 20 seconden)
 - **Dynamische layout**: Ondersteunt 1-14 laadpalen met automatische grid aanpassing
 - **Drie statussen**: Laden, Beschikbaar, en Vol met visuele indicatoren
 - **Responsive design**: Past zich aan aan verschillende schermformaten
@@ -80,7 +82,11 @@ Dit project bestaat uit een Python FastAPI backend die monitoring data serveert 
 infNarrowCasting/
 ├── backend/
 │   ├── main.py              # FastAPI server met monitoring endpoint
-│   └── requirements.txt     # Python dependencies
+│   ├── config.py            # SkySpark configuratie logica
+│   ├── requirements.txt     # Python dependencies
+│   ├── env.example          # Template voor .env bestand
+│   ├── .env                 # SkySpark credentials (niet in git)
+│   └── README_CONFIG.md     # Uitgebreide configuratie instructies
 ├── frontend/
 │   ├── public/
 │   │   └── Infinity Logo RGB black.svg  # Bedrijfslogo
@@ -134,12 +140,28 @@ venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-5. Start de server:
+5. **Configureer SkySpark credentials** (vereist voor live data):
+```bash
+# Kopieer het voorbeeld bestand
+cp env.example .env
+
+# Open .env en vul je SkySpark credentials in:
+# SKYSPARK_URI=https://infinity.skyspark.nl/api/edge_scheffer_en_sminia
+# SKYSPARK_USERNAME=je_gebruikersnaam
+# SKYSPARK_PASSWORD=je_wachtwoord
+# SKYSPARK_AXON_EXPR=infChargingPolesNarrowCasting()
+```
+
+> **Belangrijk**: Zonder `.env` bestand zal de backend automatisch fallback naar dummy data gebruiken. Zie `backend/README_CONFIG.md` voor meer details.
+
+6. Start de server:
 ```bash
 python main.py
 ```
 
 De backend draait nu op `http://localhost:8000`
+
+> **Tip**: Als je de frontend build hebt gemaakt (`npm run build` in de frontend directory), dan serveert de backend automatisch de frontend build op `http://localhost:8000`. Je hebt dan geen aparte frontend server nodig!
 
 ### Frontend Setup
 
@@ -164,9 +186,39 @@ De frontend draait nu op `http://localhost:5173`
 
 ### Development Mode
 
-1. Start eerst de backend server (zie boven)
-2. Start daarna de frontend development server (zie boven)
+**Optie 1: Aparte servers (aanbevolen voor development)**
+
+1. Start eerst de backend server:
+   ```bash
+   cd backend
+   python main.py
+   ```
+
+2. Start daarna de frontend development server (in een nieuwe terminal):
+   ```bash
+   cd frontend
+   npm run dev
+   ```
+
 3. Open je browser en ga naar `http://localhost:5173`
+
+**Optie 2: Backend serveert frontend build (aanbevolen voor productie/testing)**
+
+1. Build de frontend eerst:
+   ```bash
+   cd frontend
+   npm run build
+   ```
+
+2. Start alleen de backend:
+   ```bash
+   cd backend
+   python main.py
+   ```
+
+3. Open je browser en ga naar `http://localhost:8000`
+
+   De backend serveert automatisch de frontend build - geen aparte frontend server nodig!
 
 ### Production Build
 
@@ -179,6 +231,29 @@ npm run build
 
 # De build output staat in frontend/dist/
 ```
+
+**Serveren van de build:**
+
+De backend serveert automatisch de frontend build als `frontend/dist/` bestaat:
+
+```bash
+# Start alleen de backend (serveert automatisch frontend build)
+cd backend
+python main.py
+```
+
+Open `http://localhost:8000` in je browser - de frontend build wordt automatisch geserveerd!
+
+**Alternatief: Preview server**
+
+Je kunt ook de Vite preview server gebruiken:
+
+```bash
+cd frontend
+npm run preview
+```
+
+Dit start een preview server op `http://localhost:4173` (of een andere vrije poort).
 
 ### Aantal Laadpalen Aanpassen
 
@@ -206,12 +281,27 @@ Retourneert de status van alle laadpalen.
 
 **Method:** `GET`
 
+**Query Parameters:**
+
+| Parameter | Type | Default | Beschrijving |
+|-----------|------|---------|--------------|
+| `source` | string | `"skyspark"` | Data source: `"skyspark"`, `"dummy6"`, `"dummy8"`, of `"dummy14"` |
+
+**Voorbeelden:**
+- `GET /api/monitoring` - SkySpark data (default)
+- `GET /api/monitoring?source=skyspark` - SkySpark data (expliciet)
+- `GET /api/monitoring?source=dummy6` - Dummy data voor 6 palen
+- `GET /api/monitoring?source=dummy8` - Dummy data voor 8 palen
+- `GET /api/monitoring?source=dummy14` - Dummy data voor 14 palen
+
 **Response:**
 
 ```json
 {
   "timestamp": "2024-01-01T12:00:00.000000",
   "amountOfPoles": 6,
+  "dataSource": "skyspark",
+  "error": null,
   "poles": [
     {
       "id": 1,
@@ -284,8 +374,47 @@ De backend kan worden geconfigureerd in `backend/main.py`:
 De frontend kan worden geconfigureerd in:
 
 - **API URL**: `frontend/src/App.jsx` - `fetchMonitoringData` functie
-- **Poll interval**: Standaard 5 seconden, aanpasbaar in `useEffect`
+- **Poll interval**: Standaard 20 seconden, aanpasbaar in `useEffect`
 - **Port**: `frontend/vite.config.js` - `server.port`
+
+### SkySpark Configuratie
+
+De SkySpark API integratie vereist een `.env` bestand in de `backend/` directory:
+
+1. **Kopieer het voorbeeld bestand:**
+   ```bash
+   cd backend
+   cp env.example .env
+   ```
+
+2. **Vul je credentials in:**
+   Open `backend/.env` en vul de volgende waarden in:
+   ```
+   SKYSPARK_URI=https://infinity.skyspark.nl/api/edge_scheffer_en_sminia
+   SKYSPARK_USERNAME=je_gebruikersnaam
+   SKYSPARK_PASSWORD=je_wachtwoord
+   SKYSPARK_AXON_EXPR=infChargingPolesNarrowCasting()
+   ```
+
+3. **Het `.env` bestand wordt automatisch geladen** bij het starten van de backend.
+
+> **Beveiliging**: Het `.env` bestand staat in `.gitignore` en wordt niet naar git gecommit. Zie `backend/README_CONFIG.md` voor meer details.
+
+### Caching
+
+De backend gebruikt caching om het aantal SkySpark API calls te beperken:
+
+- **Cache duration**: 20 seconden (synchroniseert met frontend polling)
+- **Werking**: Eerste request haalt data op van SkySpark, volgende requests binnen 20 seconden gebruiken de cache
+- **Voordeel**: 
+  - Minder belasting op SkySpark API
+  - Snellere response tijden
+  - Meerdere browsers/tabs delen dezelfde cache
+
+De cache duration kan worden aangepast in `backend/main.py`:
+```python
+"cache_duration_seconds": 20  # Pas aan naar gewenste waarde
+```
 
 ### LocalStorage
 
@@ -298,12 +427,24 @@ Dit zorgt voor consistentie bij het herladen van de pagina.
 
 ## 🔧 Ontwikkeling
 
-### Dummy Data
+### Data Sources
 
-Het project bevat dummy data voor ontwikkeling:
+Het project ondersteunt meerdere data sources:
 
-- **Backend**: `backend/main.py` bevat dummy laadpaal data
-- **Frontend**: `frontend/src/App.jsx` bevat fallback dummy data
+- **SkySpark API** (default): Haalt live data op van SkySpark
+  - Vereist `.env` configuratie
+  - Automatische fallback naar dummy data bij fouten
+  - Caching voor optimale performance
+
+- **Dummy Data**: Voor ontwikkeling en testing
+  - `?source=dummy6` - 6 laadpalen (1 rij)
+  - `?source=dummy8` - 8 laadpalen (2 rijen)
+  - `?source=dummy14` - 14 laadpalen (2 rijen)
+  - `?source=skyspark` - Live SkySpark data (default)
+
+- **Fallback**: Automatisch bij SkySpark API fouten
+  - Toont error banner in frontend
+  - Gebruikt dummy6 data als fallback
 
 ### Styling
 
@@ -332,13 +473,27 @@ Het project bevat dummy data voor ontwikkeling:
 
 Voor productie deployment van de backend:
 
+**Optie 1: Direct met Python (development/simple production)**
 ```bash
-# Met uvicorn
-uvicorn main:app --host 0.0.0.0 --port 8000
+cd backend
+python main.py
+```
 
-# Met gunicorn (aanbevolen voor productie)
+Dit start de server op `http://localhost:8000` en serveert automatisch de frontend build als deze beschikbaar is.
+
+**Optie 2: Met uvicorn (aanbevolen voor productie)**
+```bash
+cd backend
+uvicorn main:app --host 0.0.0.0 --port 8000
+```
+
+**Optie 3: Met gunicorn (voor hoge belasting)**
+```bash
+cd backend
 gunicorn main:app -w 4 -k uvicorn.workers.UvicornWorker
 ```
+
+> **Belangrijk**: Zorg dat de frontend build bestaat (`frontend/dist/`) voordat je de backend start. De backend detecteert automatisch de build en serveert deze op de root URL (`/`).
 
 ### Frontend Deployment
 
@@ -358,8 +513,17 @@ npm run build
 
 ### Environment Variables
 
-Voor productie, overweeg environment variables te gebruiken:
+Voor productie, gebruik environment variables:
 
+**Backend (vereist voor SkySpark):**
+```bash
+export SKYSPARK_URI=https://infinity.skyspark.nl/api/edge_scheffer_en_sminia
+export SKYSPARK_USERNAME=je_gebruikersnaam
+export SKYSPARK_PASSWORD=je_wachtwoord
+export SKYSPARK_AXON_EXPR=infChargingPolesNarrowCasting()
+```
+
+**Optioneel:**
 ```bash
 # Backend
 export API_HOST=0.0.0.0
@@ -368,6 +532,8 @@ export API_PORT=8000
 # Frontend
 export VITE_API_URL=https://api.example.com
 ```
+
+> **Tip**: In productie, gebruik een `.env` bestand of environment variables in plaats van hardcoded waarden. Zie `backend/README_CONFIG.md` voor meer informatie.
 
 ## 📝 Licentie
 

@@ -63,7 +63,9 @@ const ChargingPoleCard = ({ pole, isCompact = false }) => {
           <div 
             className="horizontal-bar"
             style={{
-              width: isFull ? '100%' : (isCharging && pole.energy_delivered ? `${Math.min((pole.energy_delivered / 100) * 100, 100)}%` : '0%'),
+              width: isFull ? '100%' : (isCharging && pole.statusCharging !== null && pole.statusCharging !== undefined 
+                ? `${Math.min(Math.max(pole.statusCharging, 0), 100)}%` 
+                : (isCharging && pole.energy_delivered ? `${Math.min((pole.energy_delivered / 100) * 100, 100)}%` : '0%')),
               backgroundColor: isFull ? '#FF8C00' : (isCharging ? '#00E886' : '#cccccc')
             }}
           />

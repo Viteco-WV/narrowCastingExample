@@ -71,17 +71,22 @@ function App() {
   const [monitoringData, setMonitoringData] = useState(dummyData)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
+  const [dataSource, setDataSource] = useState(null)
+  const [apiError, setApiError] = useState(null)
 
   useEffect(() => {
     fetchMonitoringData()
-    // Poll every 5 seconds for updates
-    const interval = setInterval(fetchMonitoringData, 5000)
+    // Poll every 20 seconds for updates
+    const interval = setInterval(fetchMonitoringData, 20000)
     return () => clearInterval(interval)
   }, [])
 
   const fetchMonitoringData = async () => {
     try {
-      const response = await fetch('http://localhost:8000/api/monitoring')
+      // Try to fetch from SkySpark API (default)
+      // Use environment variable for API URL, fallback to localhost for development
+      const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000'
+      const response = await fetch(`${apiUrl}/api/monitoring?source=skyspark`)
       if (!response.ok) {
         throw new Error(`HTTP error! status: ${response.status}`)
       }
@@ -94,19 +99,31 @@ function App() {
       }
       
       setMonitoringData(data)
-      setError(null)
+      setDataSource(data.dataSource || 'unknown')
+      
+      // Set API error if SkySpark failed and fallback was used
+      if (data.error) {
+        setApiError(data.error)
+        setError(null) // Clear connection error, but show API error
+      } else {
+        setApiError(null)
+        setError(null)
+      }
+      
       setLoading(false)
     } catch (error) {
       console.error('Error fetching monitoring data:', error)
       setError('Backend niet bereikbaar. Dummy data wordt getoond.')
+      setApiError(null)
       
       // Gebruik opgeslagen amountOfPoles als beschikbaar, anders dummy data
       const storedAmount = localStorage.getItem(STORAGE_KEY_AMOUNT_OF_POLES)
       const fallbackData = storedAmount 
-        ? { ...dummyData, amountOfPoles: parseInt(storedAmount) }
-        : dummyData
+        ? { ...dummyData, amountOfPoles: parseInt(storedAmount), dataSource: 'fallback' }
+        : { ...dummyData, dataSource: 'fallback' }
       
       setMonitoringData(fallbackData)
+      setDataSource('fallback')
       setLoading(false)
     }
   }
@@ -124,6 +141,19 @@ function App() {
       {error && (
         <div className="error-banner">
           {error}
+        </div>
+      )}
+      {apiError && (
+        <div className="api-error-banner">
+          ⚠️ SkySpark API fout: {apiError} - Dummy data wordt getoond
+        </div>
+      )}
+      {dataSource && dataSource !== 'skyspark' && !error && (
+        <div className="data-source-indicator">
+          Data bron: {dataSource === 'dummy6' ? 'Dummy (6 palen)' : 
+                      dataSource === 'dummy8' ? 'Dummy (8 palen)' : 
+                      dataSource === 'dummy14' ? 'Dummy (14 palen)' : 
+                      'Fallback'}
         </div>
       )}
       <Dashboard data={monitoringData} />

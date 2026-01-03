@@ -27,3 +27,42 @@
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
 }
 
+.api-error-banner {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  background-color: #ffa500;
+  color: #000000;
+  padding: 12px 20px;
+  text-align: center;
+  font-size: 14px;
+  z-index: 999;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+  font-weight: 500;
+}
+
+.data-source-indicator {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  background-color: #e0e0e0;
+  color: #333333;
+  padding: 8px 20px;
+  text-align: center;
+  font-size: 12px;
+  z-index: 998;
+  box-shadow: 0 1px 5px rgba(0, 0, 0, 0.2);
+}
+
+/* Adjust dashboard position when banners are visible */
+.App:has(.error-banner) .dashboard-container,
+.App:has(.api-error-banner) .dashboard-container {
+  margin-top: 40px;
+}
+
+.App:has(.data-source-indicator) .dashboard-container {
+  margin-top: 30px;
+}
+
